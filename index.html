@@ -3009,10 +3009,12 @@ function restore(o){const d=o.data||o;
   openConfirmModal('بررسی فایل',`حساب: ${d.accounts.length}، تراکنش: ${d.transactions.length}، حساب یتیم: ${orphan}، رکورد خراب: ${bad}، تکراری: ${dup}. داده‌های فعلی جایگزین شود؟`,async()=>{
     State.cheques=[];State.recurring=[];State.persons=[];State.rateHist=[];State.templates=[];State.trash=[];last=null;STATE_KEYS.forEach(k=>{if(d[k]!==undefined)State[k]=d[k]});
     initCategories();applyTheme();applyAccent(State.accent||'#0a84ff');await saveState();closeModal();renderCurrentView();toast('بازیابی شد')})}
-importJSON=()=>{const f=document.createElement('input');f.type='file';f.accept='.json,application/json';f.onchange=async()=>{try{
-  const o=JSON.parse(await f.files[0].text());if(!o.enc)return restore(o);
-  show('رمز فایل',inp('b-pass','رمز'),async()=>{try{const t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.iv)},await key(val('b-pass'),un(o.salt)),un(o.data));closeModal();restore(JSON.parse(new TextDecoder().decode(t)))}catch(e){toast('رمز اشتباه یا فایل خراب است')}})
-}catch(e){toast('فایل خوانده نشد')}};f.click()};
+A.readBackup=raw=>{let o;try{o=JSON.parse(String(raw).replace(/^\uFEFF/,'').trim())}catch(e){return toast('این متن یا فایل JSON معتبر نیست')}
+  const fail=e=>toast('خطا در بازیابی: '+(e&&e.message||''));
+  try{if(!o.enc)return restore(o);
+  show('رمز فایل پشتیبان',inp('b-pass','رمز'),async()=>{let t;try{t=await crypto.subtle.decrypt({name:'AES-GCM',iv:un(o.iv)},await key(val('b-pass'),un(o.salt)),un(o.data))}catch(e){return toast('رمز اشتباه یا فایل خراب است')}try{restore(JSON.parse(new TextDecoder().decode(t)))}catch(e){fail(e)}})}catch(e){fail(e)}};
+A.file=async el=>{const file=el.files&&el.files[0];if(!file)return;let t;try{t=await file.text()}catch(e){return toast('فایل خوانده نشد؛ ابتدا آن را در Files دانلود کنید')}A.readBackup(t)};
+importJSON=()=>show('بازیابی پشتیبان','<p>فایل پشتیبان را انتخاب کنید:</p><input type="file" onchange="A.file(this)" style="width:100%;font-size:16px;margin-bottom:14px"><p>اگر انتخاب فایل کار نکرد، متن داخل فایل را اینجا بچسبانید:</p><textarea id="b-text" rows="4" style="width:100%;font-size:16px;margin-bottom:8px"></textarea>'+btn('بازیابی از متن',"A.readBackup(document.getElementById('b-text').value)",'btn-primary'));
 
 const dt=(id,label,g=todayG())=>`<label style="display:block;margin:8px 0 4px">${label}</label><div class="date-display" id="${id}" data-g='${JSON.stringify(g)}' onclick="openDatePicker('${id}')">${fmtDate(g)}</div>`;
 const getD=id=>JSON.parse($(id).dataset.g);
