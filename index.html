@@ -1907,9 +1907,9 @@ function txRow(tx){ const info=txInfo(tx); return `<div class="list-item" onclic
       <div class="li-body"><div class="li-title">${escHtml(info.title)}</div><div class="li-sub">${fmtDate(tx.date)} · ${escHtml(info.sub)}</div></div>
       <div class="li-amount" style="color:${info.amountColor}">${info.sign}${formatNumber(tx.amount)}${tx.fee?`<small>${t('fee')}: ${formatNumber(tx.fee)}</small>`:''}</div></div>`; }
 function groupTx(txs){
-  const G={expense:'هزینه‌ها',income:'درآمدها',transfer:'انتقال‌ها',non_income:'واریز غیردرآمدی',loan:'وام و اقساط',inv:'سرمایه‌گذاری و ارز',other:'سایر'};
-  const top=x=>/^(investment_|fx_)/.test(x.type)?'inv':x.type==='loan_payment'?'loan':G[x.type]?x.type:'other';
-  const sub=x=>{ if(x.type==='expense'||x.type==='income'){ const c=findCat(x.type,x.categoryId); return c?catName(c):'بدون دسته'; } const c=getAcc(x.accountId||x.fromAccountId); return c?c.name:'سایر'; };
+  const G={expense:'هزینه‌ها',income:'درآمدها',transfer:'انتقال‌ها',non_income:'واریز غیردرآمدی',loan:'وام و دیون',inv:'سرمایه‌گذاری و ارز',other:'سایر'};
+  const top=x=>x.link&&x.link.p?(x.fromAccountId?'loan':'non_income'):/^(investment_|fx_)/.test(x.type)?'inv':x.type==='loan_payment'?'loan':G[x.type]?x.type:'other';
+  const sub=x=>{ if(x.link&&x.link.p){const p=State.persons.find(p=>p.id===x.link.p);return 'اشخاص: '+(p?p.name:'حذف‌شده');} if(x.type==='expense'||x.type==='income'){ const c=findCat(x.type,x.categoryId); return c?catName(c):'بدون دسته'; } const c=getAcc(x.accountId||x.fromAccountId); return c?c.name:'سایر'; };
   const by=(list,f)=>list.reduce((m,x)=>{ const k=f(x); (m[k]=m[k]||[]).push(x); return m; },{});
   const box=(key,title,list,body,pad)=>{
     const same=top(list[0])!=='inv' && list.every(x=>{const c=getAcc(x.accountId||x.fromAccountId); return !c||normCur(c.currency)===normCur(State.primaryCurrency);});
@@ -2960,17 +2960,6 @@ function addTx(type,accountId,amount,title){
   State.transactions.push({id:uid(),createdAt:Date.now(),type,accountId,categoryId:c.length?c[c.length-1].id:'',amount,date:todayG(),title,note:'',fee:0});
 }
 const A=window.A={};
-// چک‌ها
-const ST={open:'در جریان',passed:'پاس شده',bounced:'برگشتی',spent:'خرج شده'};
-A.cheques=()=>show('چک‌ها و تعهدات',btn('+ چک جدید','A.newCheque()','btn-primary')+[...State.cheques].sort((a,b)=>ts(a.due)-ts(b.due)).map(c=>`<div style="border-bottom:1px solid #8884;padding:8px 0"><b>${c.dir==='in'?'دریافتنی':'پرداختنی'}: ${E(c.party)}</b><div>${N(c.amount)}، سررسید ${fmtDate(c.due)}، ${ST[c.status]}</div><small>${c.sayad?'صیاد: '+E(c.sayad):''}</small><div style="display:flex;gap:4px;flex-wrap:wrap">${c.status!=='passed'?`<button class="btn btn-ghost btn-sm" onclick="A.pass('${c.id}')">پاس شد</button><button class="btn btn-ghost btn-sm" onclick="A.mark('${c.id}','bounced')">برگشت</button>${c.dir==='in'?`<button class="btn btn-ghost btn-sm" onclick="A.mark('${c.id}','spent')">خرج شد</button>`:''}`:''}${c.status!=='open'?`<button class="btn btn-ghost btn-sm" onclick="A.undo('${c.id}')">لغو وضعیت</button>`:''}<button class="btn btn-ghost btn-sm" onclick="A.del('cheques','${c.id}')">حذف</button></div></div>`).join(''));
-A.newCheque=()=>show('چک جدید',sel('c-dir','نوع',[['out','پرداختنی'],['in','دریافتنی']])+inp('c-party','طرف حساب')+inp('c-amt','مبلغ','','numeric')+dt('x-due','سررسید')+inp('c-sayad','شناسه صیاد (۱۶ رقم)','','numeric')+inp('c-rem','یادآوری چند روز قبل','3','numeric'),()=>{
-  const due=getD('x-due'),amount=num('c-amt'),sayad=toEnglishDigits(val('c-sayad')).trim();
-  if(!due||!(amount>0)||!val('c-party').trim())return toast('طرف حساب، مبلغ و تاریخ را درست وارد کنید');
-  if(sayad&&!/^\d{16}$/.test(sayad))return toast('شناسه صیاد باید ۱۶ رقم باشد');
-  State.cheques.push({id:uid(),dir:val('c-dir'),party:val('c-party').trim(),amount,due,sayad,remind:num('c-rem'),status:'open'});done(A.cheques)});
-A.mark=(id,s)=>{State.cheques.find(c=>c.id===id).status=s;done(A.cheques)};
-A.pass=id=>{const c=State.cheques.find(c=>c.id===id);if(c.status==='spent')return A.mark(id,'passed');
-  show('حساب تسویه چک',sel('c-acc','حساب',accs()),()=>{if(!val('c-acc'))return toast('ابتدا حساب بسازید');addTx(c.dir==='in'?'income':'expense',val('c-acc'),c.amount,'چک '+c.party);const x=State.transactions[State.transactions.length-1];x.link={c:id};c.txId=x.id;A.mark(id,'passed')})};
 A.del=(k,id)=>openConfirmModal('حذف','این مورد حذف شود؟',()=>{State[k]=State[k].filter(x=>x.id!==id);done(closeModal)});
 // تراکنش دوره‌ای
 const month=()=>g2j(...todayG()).slice(0,2).join('-');
@@ -2982,9 +2971,13 @@ A.post=id=>{const r=State.recurring.find(x=>x.id===id);if(r.last===month())retur
 // دفتر اشخاص
 const bal=p=>p.items.reduce((s,i)=>s+i.amount,0);
 const balText=v=>v>0?'به من بدهکار: '+N(v):v<0?'من بدهکارم: '+N(-v):'تسویه';
-A.persons=()=>show('دفتر اشخاص',btn('+ شخص جدید','A.newPerson()','btn-primary')+State.persons.map(p=>btn(E(p.name)+'، '+balText(bal(p)),`A.person('${p.id}')`)).join(''));
+A.persons=()=>{closeModal();renderReports()};
 A.newPerson=()=>show('شخص جدید',inp('p-name','نام'),()=>{if(!val('p-name').trim())return;State.persons.push({id:uid(),name:val('p-name').trim(),items:[]});done(A.persons)});
-A.person=id=>{const p=State.persons.find(x=>x.id===id);show(p.name,`<b>${balText(bal(p))}</b>`+sel('p-dir','عملیات',[['1','به او دادم / سهم دونگ او'],['-1','از او گرفتم / سهم من']])+inp('p-amt','مبلغ','','numeric')+inp('p-note','شرح')+sel('p-acc','اثر روی حساب',[['','بدون اثر (مثل سهم دونگ)']].concat(accs()))+dt('x-pdate','تاریخ')+p.items.map(i=>`<div>${jStr(i.date)}: ${i.amount>0?'+':'−'}${N(Math.abs(i.amount))} ${E(i.note)}</div>`).reverse().join('')+btn('حذف شخص',`A.del('persons','${id}')`),()=>{const a=num('p-amt');if(!(a>0))return toast('مبلغ را وارد کنید');const it={id:uid(),amount:a*Number(val('p-dir')),note:val('p-note'),date:getD('x-pdate')},acc=val('p-acc');if(acc)oneSide(acc,-it.amount,(it.amount>0?'پرداخت به ':'دریافت از ')+p.name,it.date,{p:p.id,item:it});p.items.push(it);done(()=>A.person(id))})};
+A.person=id=>{const p=State.persons.find(x=>x.id===id);show(p.name,`<b>${balText(bal(p))}</b>`+sel('p-dir','عملیات',[['1','پرداخت کردم / طلب من'],['-1','دریافت کردم / بدهی من']])+inp('p-amt','مبلغ','','numeric')+sel('p-acc','حساب',accs().concat([['','بدون جابه‌جایی پول (مثل سهم دونگ)']]))+dt('x-pdate','تاریخ')+inp('p-note','شرح')+'<div class="card-title mt12">سابقه</div>'+[...p.items].sort((a,b)=>ts(b.date)-ts(a.date)).map(i=>`<div class="row-between" style="padding:6px 0"><span>${fmtDate(i.date)}: ${i.amount>0?'پرداخت':'دریافت'} ${N(Math.abs(i.amount))} ${E(i.note)}</span><button class="btn btn-ghost btn-sm" onclick="A.delItem('${id}','${i.id||''}',${p.items.indexOf(i)})">حذف</button></div>`).join('')+btn('حذف شخص',`A.del('persons','${id}')`),()=>{const a=num('p-amt');if(!(a>0))return toast('مبلغ را وارد کنید');
+  const it={id:uid(),amount:a*Number(val('p-dir')),note:val('p-note'),date:getD('x-pdate')},acc=val('p-acc');if(acc)personTx(p,it,acc);p.items.push(it);done(()=>A.person(id))})};
+function personTx(p,it,acc){const out=it.amount>0,x={id:uid(),createdAt:Date.now(),amount:Math.abs(it.amount),fee:0,date:it.date,title:(out?'پرداخت به ':'دریافت از ')+p.name,note:it.note,link:{p:p.id,item:it}};
+  Object.assign(x,out?{type:'transfer',fromAccountId:acc,destAmount:x.amount}:{type:'non_income',accountId:acc,categoryId:''});State.transactions.push(x)}
+A.delItem=(pid,iid,k)=>openConfirmModal('حذف','این ردیف و تراکنش آن حذف شود؟',()=>{const p=State.persons.find(x=>x.id===pid);p.items.splice(k,1);if(iid)State.transactions=State.transactions.filter(x=>!(x.link&&x.link.item&&x.link.item.id===iid));done(()=>A.person(pid))});
 // پیامک بانکی
 A.sms=()=>show('ثبت از متن پیامک',`<textarea id="s-txt" rows="6" style="width:100%;font-size:16px"></textarea>`+sel('s-unit','واحد مبلغ پیامک',[['10','ریال'],['1','تومان']])+btn('تشخیص و پر کردن فرم','A.parse()','btn-primary'));
 A.parse=()=>{const s=toEnglishDigits(val('s-txt')).replace(/٬|،/g,',');
@@ -2995,7 +2988,7 @@ A.parse=()=>{const s=toEnglishDigits(val('s-txt')).replace(/٬|،/g,',');
 // کارمزد
 A.fees=()=>{const now=g2j(...todayG());const sum=f=>State.transactions.filter(x=>x.date&&f(g2j(...x.date))).reduce((s,x)=>s+(x.fee||0)+(x.categoryId&&(State.categories.expense||[]).some(c=>c.id===x.categoryId&&c.name==="cat_bank_fee")?x.amount:0),0);
   show('کارمزدها',`<p>این ماه: ${N(sum(d=>d[0]===now[0]&&d[1]===now[1]))}</p><p>امسال: ${N(sum(d=>d[0]===now[0]))}</p><p>کل: ${N(sum(()=>true))}</p><p>سود وام پرداخت‌شده: ${N(State.transactions.reduce((a,x)=>a+(x.type==='loan_payment'?x.interest||0:0),0))}</p>`)};
-const toolsHtml=()=>`<div class="card-title">ابزارهای مالی</div>${btn('چک‌ها و تعهدات','A.cheques()')}${btn('دفتر اشخاص (بدهی و طلب)','A.persons()')}${btn('ثبت از متن پیامک بانکی','A.sms()')}${btn('گزارش کارمزدها','A.fees()')}<div class="card-title mt12">تراکنش‌های ثابت ماهانه</div>${State.recurring.map(r=>`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="flex:1">${E(r.title)}، ${N(r.amount)}، روز ${r.day}</span><button class="btn btn-primary btn-sm" onclick="A.post('${r.id}')">${r.last===month()?'ثبت شد':'ثبت'}</button><button class="btn btn-ghost btn-sm" onclick="A.del('recurring','${r.id}')">حذف</button></div>`).join('')}${btn('+ مورد ثابت','A.newRec()')}`+btn('تاریخچه نرخ خرید و فروش','A.hist()');
+const toolsHtml=()=>`<div class="card-title">ابزارهای مالی</div>${btn('ثبت از متن پیامک بانکی','A.sms()')}${btn('گزارش کارمزدها','A.fees()')}<div class="card-title mt12">تراکنش‌های ثابت ماهانه</div>${State.recurring.map(r=>`<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px"><span style="flex:1">${E(r.title)}، ${N(r.amount)}، روز ${r.day}</span><button class="btn btn-primary btn-sm" onclick="A.post('${r.id}')">${r.last===month()?'ثبت شد':'ثبت'}</button><button class="btn btn-ghost btn-sm" onclick="A.del('recurring','${r.id}')">حذف</button></div>`).join('')}${btn('+ مورد ثابت','A.newRec()')}`+btn('تاریخچه نرخ خرید و فروش','A.hist()');
 const oldAl=computeAlerts;
 computeAlerts=function(){const a=oldAl(),today=g2j(...todayG())[2];
   State.cheques.filter(c=>c.status==='open'&&days(c.due)<=c.remind).forEach(c=>a.push({sev:days(c.due)<0?'danger':'warn',icon:'🧾',title:'سررسید چک '+E(c.party),desc:`${N(c.amount)}، ${jStr(c.due)}`}));
@@ -3083,7 +3076,7 @@ function oneSide(acc,delta,title,date,link){const x={id:uid(),createdAt:Date.now
 // حذف برگشت‌پذیر
 let last=null;const snap=()=>last=new Map(State.transactions.map(x=>[x.id,x]));
 const oLoad=loadState;loadState=async()=>{await oLoad();snap()};
-const linked=(x,on)=>{const k=x.link;if(!k)return;if(k.c){const c=State.cheques.find(c=>c.id===k.c);if(c){c.status=on?'passed':'open';c.txId=on?x.id:null}}else{const p=State.persons.find(p=>p.id===k.p);if(p){p.items=p.items.filter(i=>i.id!==k.item.id);if(on)p.items.push(k.item)}}};
+const linked=(x,on)=>{const k=x.link;if(!k)return;if(k.c){const c=State.cheques.find(c=>c.id===k.c);if(c){c.status=on?'passed':'open';c.txId=on?x.id:null;c.hold=!on}}else{const p=State.persons.find(p=>p.id===k.p);if(p){p.items=p.items.filter(i=>i.id!==k.item.id);if(on)p.items.push(k.item)}}};
 const oSv=saveState;saveState=()=>{if(last){const now=new Set(State.transactions.map(x=>x.id));last.forEach((x,id)=>{if(!now.has(id)){linked(x,false);State.trash=[x,...State.trash].slice(0,30)}})}snap();return oSv()};
 A.undo=id=>{const c=State.cheques.find(c=>c.id===id);if(c.txId)State.transactions=State.transactions.filter(x=>x.id!==c.txId);c.status='open';c.txId=null;done(A.cheques)};
 A.trash=()=>show('حذف‌شده‌ها',State.trash.map(x=>btn('بازگرداندن: '+E(x.title||'تراکنش')+'، '+N(x.amount),`A.back('${x.id}')`)).join('')||'موردی نیست');
@@ -3155,9 +3148,71 @@ const oTd2=openTxDetail;openTxDetail=id=>{oTd2(id);const x=State.transactions.fi
   const b=document.createElement('button');b.className='btn btn-ghost';b.textContent='✏️ ویرایش';b.onclick=()=>A.editPay(id);$('modal-foot').prepend(b)};
 // بودجه
 const oSet4=renderSettings;renderSettings=()=>{oSet4();const x=$('settings-content').querySelector(`[onclick="switchView('budget')"]`);if(x){const p=x.parentElement;x.remove();if(!p.children.length)p.remove()}};
-const oRep4=renderReports;renderReports=()=>{oRep4();if(sub==='tools')$('reports-content').firstElementChild.insertAdjacentHTML('afterend',`<div class="list-item" onclick="switchView('budget')"><div class="li-icon" style="background:rgba(255,149,0,.14);color:var(--orange)">🎯</div><div class="li-body"><div class="li-title">${t('budget')}</div><div class="li-sub">${t('budget_plan_sub')}</div></div><div style="color:var(--text3)">›</div></div>`)};
+// بودجه به صورت پنجره
+document.getElementById('view-reports').appendChild($('budget-content'));
+const oRep4=renderReports;renderReports=()=>{oRep4();const seg=$('reports-content').querySelector('.segmented');
+  seg.insertAdjacentHTML('beforeend',`<button class="${sub==='budget'?'active':''}" onclick="A.sub('budget')">بودجه</button>`);
+  $('budget-content').style.display=sub==='budget'?'':'none';if(sub==='budget'){while(seg.parentElement.lastElementChild!==seg)seg.parentElement.lastElementChild.remove();renderBudget()}};
+const oSw=switchView;switchView=v=>{if(v==='budget'){sub='budget';v='reports'}oSw(v)};
+// چک و اسناد
+const ST={open:'در جریان',passed:'پاس شده',bounced:'برگشتی',spent:'خرج شده',returned:'عودت / پس گرفته شده'};
+const getC=id=>State.cheques.find(c=>c.id===id);
+const niKey=()=>State.categories.non_income?'non_income':undefined;
+const catOpts=type=>{const k=type==='non_income'?niKey():type,l=k&&State.categories[k];return l&&l.length?l.map(c=>[c.id,catName(c)]):['قرض','برگشت پول','سرمایه شخصی','سایر'].map(x=>[x,x])};
+const invs=()=>State.accounts.filter(a=>a.active!==false&&isInvAcc(a)).map(a=>[a.id,a.name]);
+const pick=(id,label,opts,v)=>sel(id,label,opts.slice().sort((a,b)=>(b[0]===v)-(a[0]===v)));
+const ready=c=>getAcc(c.acc)&&(c.purpose!=='invest'||getAcc(c.inv));
+function post(c){const d=days(c.due)<0?c.due:todayG(),x={id:uid(),createdAt:Date.now(),amount:c.amount,fee:0,date:d,title:'چک '+c.party,note:'',link:{c:c.id}};
+  if(c.purpose==='invest')Object.assign(x,{type:'transfer',fromAccountId:c.acc,toAccountId:c.inv,destAmount:c.amount});
+  else{Object.assign(x,{type:c.purpose,accountId:c.acc,categoryId:c.cat});if(c.purpose==='non_income'&&!niKey()){x.categoryId='';x.note=c.cat}}
+  State.transactions.push(x);c.txId=x.id;c.status='passed';c.hold=false}
+A.set=(id,st)=>{const c=getC(id);if(st==='passed'){if(!ready(c))return A.chq(c.dir,id);post(c)}
+  else{if(c.txId){State.transactions=State.transactions.filter(x=>x.id!==c.txId);saveState();c.txId=null}c.status=st;c.hold=true}
+  closeModal();done()};
+A.del=((old)=>(k,id)=>k!=='cheques'?old(k,id):openConfirmModal('حذف چک','چک و سند ثبت‌شده آن حذف شود؟',()=>{const c=getC(id);if(c.txId){State.transactions=State.transactions.filter(x=>x.id!==c.txId);saveState()}State.cheques=State.cheques.filter(x=>x!==c);closeModal();done()}))(A.del);
+A.purpose=()=>{const p=val('c-pur');$('c-catw').innerHTML=p==='invest'?(invs().length?sel('c-inv','حساب یا صندوق سرمایه‌گذاری',invs()):'<p>ابتدا در «دارایی‌ها» حساب سرمایه‌گذاری بسازید.</p>'):sel('c-cat','دسته',catOpts(p))};
+A.chq=(dir,id)=>{const c=id?getC(id):{dir,due:todayG(),remind:3},out=c.dir==='out';
+  show((id?'ویرایش ':'ثبت ')+(out?'چک پرداختی':'چک دریافتی'),inp('c-party',out?'در وجه':'دریافت از',c.party||'')+inp('c-amt','مبلغ',c.amount?formatNumber(c.amount):'','numeric')+dt('x-due','تاریخ سررسید',c.due)+
+  pick('c-acc',out?'برداشت از حساب':'واریز به حساب',accs(),c.acc)+pick('c-pur',out?'بابت':'نوع دریافت',out?[['expense','هزینه'],['invest','سرمایه‌گذاری']]:[['income','درآمد'],['non_income','واریز غیردرآمدی']],c.purpose)+'<div id="c-catw"></div>'+
+  inp('c-sayad','شناسه صیاد (۱۶ رقم، اختیاری)',c.sayad||'','numeric')+inp('c-rem','یادآوری چند روز قبل',c.remind,'numeric'),()=>{
+    const party=val('c-party').trim(),amount=num('c-amt'),sayad=toEnglishDigits(val('c-sayad')).trim(),purpose=val('c-pur');
+    if(!party||!(amount>0)||!val('c-acc'))return toast('طرف حساب، مبلغ و حساب را وارد کنید');
+    if(sayad&&!/^\d{16}$/.test(sayad))return toast('شناسه صیاد باید ۱۶ رقم باشد');
+    if(purpose==='invest'&&!val('c-inv'))return toast('حساب سرمایه‌گذاری لازم است');
+    const data={dir:c.dir,party,amount,due:getD('x-due'),sayad,remind:num('c-rem')||0,acc:val('c-acc'),purpose,cat:val('c-cat'),inv:val('c-inv'),hold:false};
+    if(id)Object.assign(c,data);else State.cheques.push({id:uid(),status:'open',...data});closeModal();done(dueCheck)});
+  A.purpose();$('c-pur').onchange=A.purpose;if(id){const k=$('c-cat')||$('c-inv'),v=c.purpose==='invest'?c.inv:c.cat;if(k&&v)k.value=v}bindNumberInput($('c-amt'),true)};
+const asked=new Set();
+function dueCheck(){if($('lock'))return;let n=0;
+  State.cheques.filter(c=>c.dir==='out'&&c.status==='open'&&!c.hold&&ready(c)&&days(c.due)<=0).forEach(c=>{post(c);n++});
+  if(n){done();toast(formatNumber(n)+' چک پرداختی سررسیدشده از حساب کسر شد')}
+  const c=State.cheques.find(c=>c.dir==='in'&&c.status==='open'&&days(c.due)<=0&&!asked.has(c.id));if(!c)return;asked.add(c.id);
+  openModal('سررسید چک دریافتی',`<p>چک ${E(c.party)} به مبلغ ${N(c.amount)} (${fmtDate(c.due)}) پاس شد؟</p>`,[{label:'بعداً',fn:closeModal},{label:'برگشت خورد',fn:()=>A.set(c.id,'bounced')},{label:'بله، پاس شد',cls:'btn-primary',fn:()=>A.set(c.id,'passed')}])}
+let flt='open';A.flt=v=>{flt=v;renderCheques()};
+function renderCheques(){const sum=d=>State.cheques.filter(c=>c.dir===d&&c.status==='open').reduce((a,c)=>a+c.amount,0);
+  const list=State.cheques.filter(c=>flt==='all'||c.status===flt).sort((a,b)=>ts(a.due)-ts(b.due));
+  const b=(label,js)=>`<button class="btn btn-ghost btn-sm" onclick="${js}">${label}</button>`;
+  $('cheques-content').innerHTML=`<div class="chart-box">در جریان پرداختنی: <b>${N(sum('out'))}</b><br>در جریان دریافتنی: <b>${N(sum('in'))}</b></div><div style="display:flex;gap:8px;margin-bottom:10px"><button class="btn btn-primary" style="flex:1" onclick="A.chq('out')">+ چک پرداختی</button><button class="btn btn-primary" style="flex:1" onclick="A.chq('in')">+ چک دریافتی</button></div>
+  <select style="width:100%;font-size:16px;padding:10px;border-radius:10px;margin-bottom:10px" onchange="A.flt(this.value)">${[['all','همه چک‌ها']].concat(Object.entries(ST)).map(([k,v])=>`<option value="${k}" ${k===flt?'selected':''}>${v}</option>`).join('')}</select>`+
+  (list.map(c=>`<div class="chart-box" style="border-inline-start:5px solid ${c.dir==='in'?'#28b952':'#ff453a'}"><div class="row-between"><b>${E(c.party)}</b><b>${N(c.amount)}</b></div><div class="fs13">${c.dir==='in'?'دریافتنی':'پرداختنی'}، ${fmtDate(c.due)}، ${ST[c.status]}${c.status==='open'&&days(c.due)<0?' (سررسید گذشته)':''}</div><div class="fs12 muted">${c.sayad?'صیاد: '+E(c.sayad):''}${ready(c)?'':' برای پاس شدن، اطلاعات را تکمیل کنید'}</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:8px">${c.status==='open'?b('پاس شد',`A.set('${c.id}','passed')`)+b('برگشت',`A.set('${c.id}','bounced')`)+(c.dir==='in'?b('خرج شد',`A.set('${c.id}','spent')`):'')+b('ویرایش',`A.chq('${c.dir}','${c.id}')`):b('بازگشت به در جریان',`A.set('${c.id}','open')`)}${c.status!=='returned'?b(c.dir==='in'?'عودت چک':'پس گرفتن چک',`A.set('${c.id}','returned')`):''}${b('حذف',`A.del('cheques','${c.id}')`)}</div></div>`).join('')||'<p class="muted">چکی در این وضعیت نیست.</p>')}
+$('assets-tabs').insertAdjacentHTML('beforeend','<button id="assets-tab-cheques" onclick="setAssetTab(\'cheques\')">🧾 چک و اسناد</button>');
+$('assets-acc').insertAdjacentHTML('afterend','<div id="assets-chq" style="display:none"><div id="cheques-content"></div></div>');
+const oApply=applyAssetTab;applyAssetTab=()=>{const q=State.assetTab==='cheques';if(!q)oApply();else{$('assets-inv').style.display=$('assets-acc').style.display='none';['investments','accounts'].forEach(k=>$('assets-tab-'+k).classList.remove('active'));renderCheques()}
+  $('assets-chq').style.display=q?'':'none';$('assets-tab-cheques').classList.toggle('active',q)};
+setAssetTab=t=>{State.assetTab=t;applyAssetTab();saveState()};
+const oView2=renderCurrentView;renderCurrentView=()=>{oView2();if(State.currentView==='assets'&&State.assetTab==='cheques')renderCheques()};
+const oLoad2=loadState;loadState=async()=>{await oLoad2();setTimeout(dueCheck,800)};
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(dueCheck,500)});
 // نمودار پس‌انداز
 const savings=M=>{const max=Math.max(1,...M.map(x=>Math.abs(x.i-x.e)));return `<div class="chart-box"><h3>پس‌انداز هر ماه</h3>${M.map(x=>{const v=x.i-x.e;return x.n?`<div onclick="A.month(${x.m})" style="margin-bottom:8px"><div class="row-between fs12"><span>${mName(x.m)}</span><span>${v<0?'−':''}${N(Math.abs(v))}${x.i?' ('+(v<0?'−':'')+N(Math.round(Math.abs(v)/x.i*100))+'٪)':''}</span></div><div style="height:10px;border-radius:5px;width:${Math.max(2,Math.abs(v)/max*100)}%;background:${v<0?'#ff453a':'#0a84ff'}"></div></div>`:''}).join('')||'داده‌ای نیست'}<p class="fs12 muted">پس‌انداز = درآمد منهای هزینه؛ قرمز یعنی کسری.</p></div>`};
+// تب اشخاص
+const oRep5=renderReports;renderReports=()=>{oRep5();const seg=$('reports-content').querySelector('.segmented');seg.style.fontSize='12px';
+  seg.insertAdjacentHTML('beforeend',`<button class="${sub==='persons'?'active':''}" onclick="A.sub('persons')">اشخاص</button>`);if(sub!=='persons')return;
+  while(seg.parentElement.lastElementChild!==seg)seg.parentElement.lastElementChild.remove();
+  const owe=State.persons.reduce((a,p)=>a+Math.max(0,bal(p)),0),debt=State.persons.reduce((a,p)=>a+Math.max(0,-bal(p)),0);
+  seg.parentElement.insertAdjacentHTML('beforeend',`<div class="chart-box">طلب من: <b style="color:#28b952">${N(owe)}</b><br>بدهی من: <b style="color:#ff453a">${N(debt)}</b></div>${btn('+ شخص جدید','A.newPerson()','btn-primary')}`+State.persons.map(p=>`<div class="chart-box" onclick="A.person('${p.id}')" style="cursor:pointer;border-inline-start:5px solid ${bal(p)>0?'#28b952':bal(p)<0?'#ff453a':'#8888'}"><div class="row-between"><b>${E(p.name)}</b><span>${balText(bal(p))}</span></div><div class="fs12 muted">${N(p.items.length)} ثبت</div></div>`).join(''))};
+// انتقال ثبت‌های دریافتی قبلی به واریز غیردرآمدی
+const oLoad3=loadState;loadState=async()=>{await oLoad3();State.transactions.forEach(x=>{if(x.link&&x.link.p&&x.type==='transfer'&&x.toAccountId){Object.assign(x,{type:'non_income',accountId:x.toAccountId,categoryId:''});delete x.toAccountId}});snap()};
 // ثبت سریع
 const cats=()=>((State.categories||{}).expense||[]);
 A.newTpl=()=>show('الگوی جدید',inp('t-title','عنوان (نان، تاکسی)')+inp('t-amt','مبلغ','','numeric')+sel('t-acc','حساب',accs())+sel('t-cat','دسته',cats().map(c=>[c.id,catName(c)])),()=>{
@@ -3180,7 +3235,7 @@ const L=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}
 const hash=async p=>{if(window.crypto&&crypto.subtle)return b64(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode('my:'+p))));let h=5381;for(const c of 'my:'+p)h=(h*33^c.charCodeAt(0))>>>0;return 'x'+h};
 const GRACE=120000, bioOn=()=>L('my_type')==='bio'&&!!L('my_bio')&&!!window.PublicKeyCredential;
 const rnd=n=>crypto.getRandomValues(new Uint8Array(n));
-function unlocked(){W('my_locked',false);W('my_left',Date.now());const o=$('lock');o&&o.remove()}
+function unlocked(){W('my_locked',false);W('my_left',Date.now());const o=$('lock');o&&o.remove();setTimeout(dueCheck,300)}
 function lock(manual){if(!L('my_pin'))return;W('my_locked',true);if($('lock'))return;document.activeElement&&document.activeElement.blur();
   const o=document.createElement('div');o.id='lock';o.style.cssText='position:fixed;inset:0;z-index:999;background:#111418;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px';
   o.innerHTML='<b>برنامه قفل است</b>'+(bioOn()?'<button class="btn btn-primary" onclick="A.bio()">ورود با Face ID / اثر انگشت</button><small>یا ورود با رمز</small>':'')+'<input id="lk" type="password" inputmode="numeric" maxlength="8" style="font-size:24px;text-align:center;width:180px;border-radius:10px;padding:8px"><button class="btn btn-primary" onclick="A.unlock()">ورود با رمز</button><small id="lk-msg"></small>';
