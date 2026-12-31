@@ -354,14 +354,14 @@ const I18N = {
     add_account:'افزودن حساب', add_expense:'ثبت هزینه', add_income:'ثبت درآمد',
     add_transfer:'انتقال بین حساب‌ها', add_nonincome:'واریزی غیر درآمدی',
     add_investment:'خرید سرمایه', add_loan:'ثبت وام', add_budget:'تعریف بودجه',
-    save:'ذخیره', cancel:'انصراف', delete:'حذف', edit:'ویرایش', close:'بستن', confirm:'تأیید',
+    save:'M7 18a5 5 0 01-.5-10 6 6 0 0111.500 1A4.500 4.500 0 0117 18z|M12 16v-6M9.500 12.500L12 10l2.500 2.500', cancel:'انصراف', delete:'حذف', edit:'ویرایش', close:'بستن', confirm:'تأیید',
     confirm_delete:'آیا از حذف مطمئن هستید؟', no_data:'داده‌ای وجود ندارد',
     no_accounts:'هنوز حسابی اضافه نکرده‌اید', no_tx:'هنوز تراکنشی ثبت نشده',
     account_name:'نام حساب', bank_name:'نام بانک', account_number:'شماره حساب/کارت',
     account_type:'نوع حساب', currency:'واحد پول', opening_balance:'موجودی اول دوره',
     color:'رنگ', icon:'آیکون', description:'توضیحات', active:'فعال',
     amount:'مبلغ', date:'تاریخ', category:'دسته‌بندی', account:'حساب',
-    current_balance:'موجودی فعلی', title:'عنوان', receipt:'شماره رسید', type:'نوع', note:'یادداشت',
+    current_balance:'موجودی فعلی', title:'عنوان', receipt:'M5 3h14v18l-3.5-2-3.5 2-3.5-2L5 21z|M9 8h6M9 12h6', type:'نوع', note:'یادداشت',
     expense:'هزینه', income:'درآمد', transfer:'انتقال', non_income:'واریزی غیر درآمدی',
     investment:'سرمایه‌گذاری', loan:'وام', debt:'بدهی/طلب', check:'چک',
     from_account:'از حساب', to_account:'به حساب', fee:'کارمزد',
@@ -3358,7 +3358,7 @@ function local(raw){const q=fa(raw),P=period(q),out=[];
   return{text:'در حالت آفلاین این‌ها را می‌توانم پاسخ دهم: هزینه، درآمد و پس‌انداز (امروز، این ماه، ماه قبل، امسال)، بزرگ‌ترین هزینه‌ها، موجودی، ارزش خالص، وام، چک، طلب و بدهی، سررسیدها و «گزارش کامل». برای پرسش‌های آزاد، در تنظیمات اتصال هوش مصنوعی را وارد کنید.'}}
 function context(full){const skip=['trash','receipt'],data={};STATE_KEYS.filter(k=>k!=='trash').forEach(k=>data[k]=State[k]);
   data.transactions=State.transactions.slice(-3000).map(x=>({...x,category:x.categoryId?((findCat(x.type,x.categoryId)||{}).name?cname(x):undefined):undefined,from:(getAcc(x.fromAccountId||x.accountId)||{}).name,to:(getAcc(x.toAccountId)||{}).name}));
-  data.marketPrices=L('my_prices');data.computed={today:jp(todayG()).join('/'),netWorth:netWorth(),balances:State.accounts.map(a=>({name:a.name,unit:a.unit||a.currency,balance:accBalance(a),valueInPrimary:accValueInPrimary(a)})),loans:State.loans.map(l=>({name:l.name,principalLeft:loanBalance(l),interestLeft:intLeft(l)})),investmentTrades:trades()};
+  data.computed={today:jp(todayG()).join('/'),netWorth:netWorth(),balances:State.accounts.map(a=>({name:a.name,unit:a.unit||a.currency,balance:accBalance(a),valueInPrimary:accValueInPrimary(a)})),loans:State.loans.map(l=>({name:l.name,principalLeft:loanBalance(l),interestLeft:intLeft(l)})),investmentTrades:trades()};
   let t=JSON.stringify(data,(k,v)=>k==='receipt'?undefined:Array.isArray(v)&&v.length===3&&v[0]>1900&&typeof v[2]==='number'?jp(v).join('/'):v);
   if(!full){let i=0;[...State.accounts,...State.persons,...State.loans,...State.cheques].forEach(o=>{for(const k of ['name','party','accountNumber','bankName','sayad'])if(o[k])t=t.split(JSON.stringify(o[k]).slice(1,-1)).join('مورد'+(++i))})}
   return t}
@@ -3432,45 +3432,6 @@ const fit=()=>document.querySelectorAll('#dash-content .stat .value').forEach(v=
 const oDash=renderCurrentView;renderCurrentView=()=>{oDash();if(State.currentView!=='dashboard')return;const el=$('dash-content');$('dash-extra')&&$('dash-extra').remove();if(!State.accounts.length)return;
   const miss=State.accounts.filter(a=>a.active!==false&&accBalance(a)&&noRate(a)),other=fullNet()-netWorth(),first=el.querySelector('.grid2');if(!first)return;
   first.insertAdjacentHTML('afterend',`<div id="dash-extra">${miss.length?`<div class="chart-box fs12" style="color:#ff9f0a">نرخ روز ثبت نشده و در ارزش خالص حساب نشده: ${miss.map(a=>E(a.name)).join('، ')}. نرخ را در «دارایی‌ها» وارد کنید.</div>`:''}${Math.abs(other)>.5?`<div class="chart-box fs13">خالص پس از بدهی و طلب (وام، چک، اشخاص): <b>${formatMoney(fullNet())}</b></div>`:''}</div>`);fit()};
-// قیمت لحظه‌ای بازار
-const PX_URL='https://backend.gheymat.online/api/prices?price_source=GHEYMAT&quote_currency=IRT';
-const pxCfg=()=>Object.assign({url:PX_URL,token:'',auto:true},L('my_px')||{});
-const pxData=()=>L('my_prices')||{t:0,list:[]};
-const PX_FA={USD:'دلار آمریکا',EUR:'یورو',GBP:'پوند',AED:'درهم',TRY:'لیر',USDT:'تتر',BTC:'بیت‌کوین',GOLD18:'طلای ۱۸ عیار',SEKE:'سکه امامی'};
-function pxParse(j){let l=Array.isArray(j)?j:j.data||Object.entries(j).map(([k,v])=>typeof v==='object'?{symbol:k,...v}:{symbol:k,price:v});const seen=new Set();
-  return l.map(x=>{const bc=x.base_currency||{},sym=String(bc.symbol||x.symbol||'').split('-')[0].toUpperCase(),buy=Number(x.buy_price??x.price??x.value),sell=Number(x.sell_price??buy),q=(x.quote_currency||{}).symbol||String(x.symbol||'').split('-')[1]||'IRT';
-    return{sym,name:bc.fa||bc.name_fa||bc.fa_name||x.name||PX_FA[sym]||sym,cat:(bc.category&&(bc.category.symbol||bc.category))||'',buy,sell:sell||buy,chg:Number(x.change)||0,old:x.is_up_to_date===false,q:String(q).toUpperCase()}})
-   .filter(x=>x.sym&&x.buy>0&&['IRT','TMN','TOMAN'].includes(x.q)&&!seen.has(x.sym)&&seen.add(x.sym))}
-const guess=a=>({usd:'USD',eur:'EUR',gbp:'GBP',aed:'AED',try:'TRY','گرم طلا':'GOLD18','سکه تمام':'SEKE','تتر':'USDT','بیت‌کوین':'BTC'})[normCur(a.currency)]||'';
-const symOf=a=>a.pxSym===undefined?guess(a):a.pxSym;
-function pxApply(){const m=Object.fromEntries(pxData().list.map(x=>[x.sym,x]));let n=0;State.accounts.filter(a=>isInvAcc(a)&&!isToman(a)).forEach(a=>{const p=m[symOf(a)];if(p&&!p.old){State.rates[normCur(a.currency)]=p.sell;State.rates[a.currency]=p.sell;n++}});if(n)saveState();return n}
-let pxBusy=false,pxErr='';
-A.pxLoad=async(silent)=>{if(pxBusy)return;const c=pxCfg();if(!navigator.onLine){if(!silent)toast('اینترنت وصل نیست؛ آخرین قیمت‌ها نمایش داده می‌شود');return}pxBusy=true;pxErr='';
-  try{const j=await http(c.url,{headers:c.token?{'x-api-token':c.token}:{}}),list=pxParse(j);if(!list.length)throw Error('قیمتی در پاسخ منبع پیدا نشد');W('my_prices',{t:Date.now(),list,src:new URL(c.url).hostname});const n=pxApply();renderCurrentView();if(!silent)toast('قیمت‌ها به‌روز شد'+(n?'؛ نرخ '+formatNumber(n)+' حساب':''))}
-  catch(e){pxErr=e.message;if(!silent)toast('دریافت قیمت ناموفق: '+e.message)}pxBusy=false;if($('px-board'))A.board()};
-const pxAuto=()=>{if(pxCfg().auto&&!document.hidden&&Date.now()-pxData().t>6e5)A.pxLoad(true)};
-document.addEventListener('visibilitychange',()=>setTimeout(pxAuto,800));
-const oLoad4=loadState;loadState=async()=>{await oLoad4();setTimeout(pxAuto,1200)};
-const when=t=>t?new Date(t).toLocaleString('fa-IR',{dateStyle:'short',timeStyle:'short'}):'دریافت نشده';
-A.conv=()=>{const d=pxData().list,get=k=>k==='IRT'?{buy:1,sell:1}:k==='IRR'?{buy:.1,sell:.1}:d.find(x=>x.sym===k),a=get(val('cv-from')),b=get(val('cv-to')),v=parseAmount(val('cv-amt'))||0;
-  $('cv-out').textContent=a&&b?formatNumber(v*a.sell/b.buy,['IRT','IRR'].includes(val('cv-to'))?0:6):'—'};
-A.board=()=>{const d=pxData(),opts=[['IRT','تومان'],['IRR','ریال'],...d.list.map(x=>[x.sym,x.name])],keep={a:val('cv-amt')||'1',f:val('cv-from')||'USD',t:val('cv-to')||'IRT'};
-  const G={CURRENCY:'ارز',GOLD:'طلا',COIN:'سکه',CRYPTOCURRENCY:'رمزارز','':'سایر'},grp={};d.list.forEach(x=>(grp[G[x.cat]||'سایر']=grp[G[x.cat]||'سایر']||[]).push(x));
-  openModal('تابلو قیمت بازار',`<div id="px-board" class="fs12 muted mb8">منبع: ${E(d.src||new URL(pxCfg().url).hostname)}، ${when(d.t)}${pxErr?'<div style="color:#ff453a">آخرین تلاش ناموفق: '+E(pxErr)+'</div>':''}</div>${btn(pxBusy?'در حال دریافت…':'به‌روزرسانی قیمت‌ها','A.pxLoad()','btn-primary')}
-  <div class="chart-box"><h3>💱 تبدیل ارز و طلا</h3>${inp('cv-amt','مقدار',keep.a,'decimal')}${pick('cv-from','از',opts,keep.f)}${pick('cv-to','به',opts,keep.t)}<p style="font-size:22px;font-weight:700;direction:ltr;text-align:center" id="cv-out">—</p></div>`+
-  Object.entries(grp).map(([g,l])=>`<div class="card-title mt12">${g}</div>`+l.map(x=>`<div class="row-between" style="padding:8px 0;border-bottom:1px solid #8883"><span>${E(x.name)}${x.old?' <small style="color:#ff9f0a">(قدیمی)</small>':''}</span><span><b>${N(x.sell)}</b> <small style="color:${x.chg<0?'#ff453a':'#28b952'}">${formatNumber(Math.abs(x.chg),2)}%${x.chg<0?'▼':'▲'}</small></span></div>`).join('')).join('')+'<p class="fs12 muted">قیمت‌ها به تومان و صرفاً جهت اطلاع است.</p>',[{label:'تنظیم منبع',fn:A.pxSet},{label:'بستن',fn:closeModal}]);
-  ['cv-amt','cv-from','cv-to'].forEach(i=>$(i).oninput=$(i).onchange=A.conv);A.conv()};
-A.pxSet=()=>{const c=pxCfg();show('منبع قیمت',inp('px-url','آدرس API (پاسخ JSON)',c.url)+inp('px-token','توکن (اختیاری)',c.token)+`<label style="display:block;margin:10px 0"><input type="checkbox" id="px-auto" ${c.auto?'checked':''}> به‌روزرسانی خودکار هنگام باز شدن برنامه</label>`+btn('بازگشت به منبع پیش‌فرض',"localStorage.removeItem('my_px');A.pxSet()"),()=>{const url=val('px-url').trim();if(!/^https:\/\/\S+$/.test(url))return toast('آدرس باید با https شروع شود');W('my_px',{url,token:val('px-token').trim(),auto:$('px-auto').checked});closeModal();A.pxLoad()})};
-const oSet8=renderSettings;renderSettings=()=>{oSet8();$('settings-content').insertAdjacentHTML('beforeend',btn('منبع قیمت لحظه‌ای','A.pxSet()'))};
-// انتخاب نماد هر حساب سرمایه
-A.pxSym=(id,v)=>{const a=getAcc(id);a.pxSym=v;saveState();pxApply();renderCurrentView()};
-const oRate=A.setRate;A.setRate=id=>{const u=getAcc(id).currency;if(parseAmount(val('rt-'+id))>0)State.accounts.filter(a=>a.currency===u).forEach(a=>a.pxSym='');oRate(id)};
-const oInv2=renderInvestmentsView;renderInvestmentsView=()=>{oInv2();const l=pxData().list;State.accounts.filter(a=>isInvAcc(a)&&!isToman(a)).forEach(a=>{const i=$('rt-'+a.id);if(!i)return;
-  i.parentElement.insertAdjacentHTML('afterend',`<select style="width:100%;font-size:16px;padding:6px;margin-top:6px;border-radius:8px" onclick="event.stopPropagation()" onchange="A.pxSym('${a.id}',this.value)"><option value="">نرخ دستی</option>${(l.some(x=>x.sym===symOf(a))||!symOf(a)?l:[{sym:symOf(a),name:PX_FA[symOf(a)]||symOf(a)},...l]).map(x=>`<option value="${E(x.sym)}" ${x.sym===symOf(a)?'selected':''}>خودکار: ${E(x.name)}</option>`).join('')}</select>`)})};
-// نوار تابلو بالای صفحه
-const oView3=renderCurrentView;renderCurrentView=()=>{oView3();const v=document.querySelector('.view.active');if(!v)return;let el=$('px-tick');if(!el){el=document.createElement('div');el.id='px-tick';el.onclick=()=>A.board();el.style.cssText='display:flex;gap:14px;overflow-x:auto;white-space:nowrap;padding:9px 12px;margin-bottom:10px;border-radius:14px;background:linear-gradient(135deg,#111827,#1e3a8a);color:#fff;font-size:12px;cursor:pointer'}v.prepend(el);
-  const l=pxData().list,top=['USD','EUR','GOLD18','SEKE','USDT'].map(s=>l.find(x=>x.sym===s)).filter(Boolean);
-  el.innerHTML='<b>📈 تابلو قیمت</b>'+((top.length?top:l.slice(0,5)).map(x=>`<span>${E(x.name)} <b style="color:${x.chg<0?'#fca5a5':'#86efac'}">${N(x.sell)}</b></span>`).join('')||'<span>برای دریافت قیمت بزنید</span>')};
 // ثبت سریع
 const cats=()=>((State.categories||{}).expense||[]);
 A.newTpl=()=>show('الگوی جدید',inp('t-title','عنوان (نان، تاکسی)')+inp('t-amt','مبلغ','','numeric')+sel('t-acc','حساب',accs())+sel('t-cat','دسته',cats().map(c=>[c.id,catName(c)])),()=>{
@@ -3515,6 +3476,42 @@ const due=()=>L('my_locked')||Date.now()-(L('my_left')||0)>GRACE;
 document.addEventListener('visibilitychange',()=>{if(document.hidden){if(!$('lock'))W('my_left',Date.now())}else if(due()){if($('lock')){bioOn()&&A.bio()}else lock()}});
 if(due())lock();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+</script>
+<style id="ui-ios">
+:root{--bg:#eef0f7!important;--bg-mesh:radial-gradient(70% 40% at 100% 0,rgba(99,102,241,.16),transparent),radial-gradient(70% 40% at 0 30%,rgba(6,182,212,.13),transparent)!important;--bg-elev:#fff!important;--card-bg:#fff!important;--bg-glass:rgba(255,255,255,.88)!important;--bg3:rgba(99,102,241,.09)!important;--r:24px!important;--r-sm:20px!important}
+[data-theme="dark"]{--bg:#0b0d17!important;--bg-elev:#171a29!important;--card-bg:#171a29!important;--bg-glass:rgba(20,23,37,.92)!important;--bg3:rgba(129,140,248,.16)!important}
+.card,.chart-box,.stat,.list-item{background:var(--card-bg)!important;border:1px solid rgba(129,140,248,.12)!important;box-shadow:0 8px 22px rgba(49,46,129,.08)!important}
+.btn{border-radius:16px!important;box-shadow:none!important}.btn-primary{background:linear-gradient(135deg,#6366f1,#2563eb)!important;color:#fff!important;box-shadow:0 8px 18px rgba(79,70,229,.3)!important}.btn-ghost{background:var(--bg3)!important;border:0!important}
+.segmented{background:var(--bg3)!important;border:0!important;border-radius:18px!important;padding:4px!important}.segmented button{border-radius:14px!important}.segmented button.active{background:linear-gradient(135deg,#6366f1,#2563eb)!important;color:#fff!important}
+input,select,textarea,.date-display{border-radius:14px!important}
+.icon-btn{background:transparent!important;border:0!important;box-shadow:none!important}
+.ic{display:inline-flex;align-items:center;justify-content:center;width:1.55em;height:1.55em;border-radius:32%;color:#fff;font-style:normal;flex:none;vertical-align:-.4em;background:linear-gradient(145deg,color-mix(in srgb,var(--c) 62%,#fff),var(--c) 58%);box-shadow:inset 0 1px 1px rgba(255,255,255,.6),inset 0 -2px 4px rgba(0,0,0,.18),0 3px 7px color-mix(in srgb,var(--c) 35%,transparent)}
+.ic svg{width:70%;height:70%;stroke-width:1.9}
+.icon-btn .ic{width:31px;height:31px;border-radius:10px}
+.li-icon{background:transparent!important;box-shadow:none!important}.li-icon .ic{width:42px;height:42px;border-radius:14px}
+#btn-ai{filter:drop-shadow(0 4px 7px rgba(37,99,235,.4))!important}
+#tabbar .tab{background:transparent!important;border:0!important;box-shadow:none!important}#tabbar .tab .ic{width:34px;height:34px;border-radius:11px;opacity:.72;transition:.2s}#tabbar .tab.active .ic{opacity:1;transform:translateY(-3px) scale(1.12)}#tabbar .tab.active{color:var(--text)!important;font-weight:700}
+#tabbar #fab.add-btn{background:linear-gradient(145deg,#818cf8,#4f46e5 60%)!important;border-radius:20px!important;box-shadow:inset 0 2px 1px rgba(255,255,255,.45),0 8px 18px rgba(79,70,229,.45)!important}
+</style>
+<script id="ui-icons">
+(function(){
+const P={bank:'M3 9l9-6 9 6z|M5 11v7M12 11v7M19 11v7M3 21h18',gem:'M3 7h16a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2z|M3 7l13-4v4M16 14h.01',box:'M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8',chart:'M4 4h16v16H4z|M8 16v-4M12 16V8M16 16v-6',coin:'M12 3a9 9 0 100 18 9 9 0 100-18M12 7v10M15 9h-4.500a1.500 1.500 0 000 3h3a1.500 1.500 0 010 3H9',up:'M3 17l6-6 4 4 8-8M15 7h6v6',down:'M3 7l6 6 4-4 8 8M15 17h6v-6',swap:'M4 8h15l-4-4M20 16H5l4 4',cal:'M5 5h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2z|M3 10h18M8 3v4M16 3v4M8 15h.01M12 15h.01M16 15h.01',target:'M11 4a9 9 0 109 9h-9z|M14 3a7 7 0 017 7h-7z',trash:'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',pen:'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3',cash:'M3 6h18v12H3zM12 9a3 3 0 100 6 3 3 0 100-6',card:'M3 6h18v12H3zM3 10h18M7 15h4',x:'M6 6l12 12M18 6L6 18',home:'M3 11l9-8 9 8M5 10v10h14V10',receipt:'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',cart:'M3 4h3l2 11h10l3-8H7M9 20h.01M17 20h.01',inbox:'M12 3v11M8 10l4 4 4-4M4 15v5h16v-5',outbox:'M12 14V3M8 7l4-4 4 4M4 15v5h16v-5',folder:'M3 6h6l2 2h10v11H3z',save:'M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6',gear:'M12 2l8.5 5v10L12 22l-8.5-5V7z|M12 9a3 3 0 100 6 3 3 0 100-6',moon:'M20 14A8 8 0 1110 4a7 7 0 0010 10z',sun:'M12 8a4 4 0 100 8 4 4 0 100-8M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.500 1.500M17.500 17.500L19 19M19 5l-1.500 1.500M6.500 17.500L5 19',list:'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',brief:'M3 8h18v12H3zM9 8V4h6v4M3 13h18',lock:'M7 11h10a2 2 0 012 2v6a2 2 0 01-2 2H7a2 2 0 01-2-2v-6a2 2 0 012-2z|M8 11V8a4 4 0 018 0v3M12 15v2',bell:'M6 17v-7a6 6 0 0112 0v7l2 1H4z|M10 21h4',globe:'M12 3a9 9 0 100 18 9 9 0 100-18M3 12h18M12 3c-4 5-4 13 0 18 4-5 4-13 0-18',star:'M12 3l2.700 5.600 6.100.800-4.500 4.300 1.100 6.100L12 17l-5.400 2.800 1.100-6.100-4.500-4.300 6.100-.800z',food:'M7 3v18M4 3v5a3 3 0 006 0V3M18 3c-4 3-4 10 0 11v7',car:'M4 16v-4l2-5h12l2 5v4zM4 12h16M7 16v3M17 16v3',health:'M12 20C2 13 4 4 12 8c8-4 10 5 0 12z',book:'M4 4h6a2 2 0 012 2v14a3 3 0 00-3-2H4zM20 4h-6a2 2 0 00-2 2v14a3 3 0 013-2h5z',play:'M4 5h16v14H4zM10 9l5 3-5 3z',bag:'M5 8h14l-1 13H6zM9 8a3 3 0 016 0',gift:'M4 10h16v11H4zM3 7h18v3H3zM12 7v14M12 7C8 7 7 3 9 3s3 4 3 4 1-4 3-4 1 4-3 4',check:'M4 12l5 5L20 6',ban:'M12 3a9 9 0 100 18 9 9 0 100-18M6 6l12 12',warn:'M12 4l10 17H2zM12 10v5M12 18h.01',person:'M9 4a4 4 0 100 8 4 4 0 100-8zM2 21c0-9 14-9 14 0z|M16 5a3.500 3.500 0 010 7M18 15c3 1 4 3 4 6',clock:'M12 3a9 9 0 100 18 9 9 0 100-18M12 7v5l4 2',eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12M12 9a3 3 0 100 6 3 3 0 100-6',search:'M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 100-13M15.500 15.500L21 21',tools:'M5 3h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2z|M7 8h4M9 6v4M14 8h4M14 15h4M14 18h4M7 15l4 4M11 15l-4 4',repeat:'M4 11V8h14l-3-3M20 13v3H6l3 3',note:'M5 3h14v18H5zM8 8h8M8 12h8M8 16h5',mail:'M3 6h18v12H3zM3 7l9 7 9-7',dot:'M12 8a4 4 0 100 8 4 4 0 100-8',image:'M3 5h18v14H3zM3 17l6-6 5 5 3-3 4 4',hand:'M3 12l5-5 4 2 4-2 5 5-7 7z'};
+const B='#007aff',G='#34c759',R='#ff3b30',O='#ff9500',V='#5856d6',T='#30b0c7',K='#ff2d55',Y='#8e8e93',U='#af52de';
+const M={};const add=(list,g,c)=>list.split(' ').forEach(e=>M[e]=[g,c]);
+[['🏦 🏧','bank',B],['💎','gem',U],['📦','box',Y],['📊','chart',V],['🪙 💰 🥇','coin',O],['📈','up',G],['📉','down',R],['💱 🔄','swap',T],['📅 🗓','cal',R],['🎯','target',O],['🗑','trash',R],['✏','pen',B],['💵 💼 💶 💷 💸','cash',G],['💳 👛','card',V],['✕','x',Y],['🏠','home',O],['🧾','receipt',T],['🛒','cart',G],['📥','inbox',G],['📤','outbox',O],['📂','folder',B],['💾','save',B],['⚙','gear',Y],['🌙','moon',V],['☀','sun',O],['📋','list',B],['🔒','lock',Y],['🐷','coin',K],['🔔 🚨','bell',R],['🌐','globe',B],['🎉','star',K],['🍔','food',O],['🚗','car',B],['💊','health',R],['📚','book',U],['🎬','play',K],['🛍','bag',K],['💻','brief',Y],['🎁','gift',U],['✅','check',G],['🚫','ban',R],['🎨','image',U],['⚠','warn',O],['🔴','dot',R],['🟢','dot',G],['🤝','hand',T],['👤','person',B],['⏳ ⏰','clock',O],['👁','eye',Y],['🔍','search',Y],['🔢 🔠','list',Y],['🖼','image',T],['🔁','repeat',V],['🧰','tools',B],['📝','note',O],['✉','mail',B]].forEach(a=>add(...a));
+const re=new RegExp('('+Object.keys(M).join('|')+')\\uFE0F?','gu');
+const draw=d=>{const[a,b]=d.split('|');return b===undefined?'<path d="'+a+'"/>':'<path d="'+a+'" fill="currentColor" fill-opacity=".34"/>'+(b?'<path d="'+b+'"/>':'')};
+function node(t){const p=t.parentNode;if(!p||p.closest&&p.closest('script,style,textarea,option,select,svg,s.icx'))return;const v=t.nodeValue;re.lastIndex=0;if(!re.test(v))return;
+  const f=document.createDocumentFragment();let i=0;v.replace(re,(m,e,at)=>{f.append(v.slice(i,at));const x=document.createElement('i');x.className='ic';x.style.setProperty('--c',M[e][1]);x.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+draw(P[M[e][0]])+'</svg><s class="icx" style="display:none">'+m+'</s>';f.append(x);i=at+m.length});f.append(v.slice(i));p.replaceChild(f,t)}
+function walk(n){if(n.nodeType===3)return node(n);if(n.nodeType!==1)return;const w=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),a=[];while(w.nextNode())a.push(w.currentNode);a.forEach(node)}
+new MutationObserver(l=>l.forEach(m=>m.type==='characterData'?node(m.target):m.addedNodes.forEach(walk))).observe(document.body,{childList:true,subtree:true,characterData:true});
+const tile=(k,c)=>{const i=document.createElement('i');i.className='ic';i.style.setProperty('--c',c);i.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">'+draw(P[k])+'</svg>';return i};
+P.dash='M3 3h8v10H3zM13 3h8v6h-8zM13 11h8v10h-8zM3 15h8v6H3z|';
+[['dashboard','dash','#6366f1'],['assets','gem','#0ea5e9'],['transactions','receipt','#10b981'],['reports','tools','#f59e0b']].forEach(([v,k,c])=>{const t=document.querySelector('#tabbar .tab[data-view="'+v+'"]');if(t)t.children[0].replaceChildren(tile(k,c))});
+const cb=document.getElementById('btn-cal');if(cb)cb.replaceChildren(tile('cal','#ec4899'));
+const ai=document.getElementById('btn-ai');if(ai)ai.innerHTML='<svg width="42" height="42" viewBox="0 0 96 96"><defs><linearGradient id="aib" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#06b6d4"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs><rect width="96" height="96" rx="28" fill="url(#aib)"/><path d="M20 30q0-10 10-10h36q10 0 10 10v24q0 10-10 10H44L28 78V64q-8-2-8-10z" fill="#fff"/><path d="M48 25Q48 42 65 42Q48 42 48 59Q48 42 31 42Q48 42 48 25z" fill="#2563eb"/></svg>';
+walk(document.body);
 })();
 </script>
 </body>
